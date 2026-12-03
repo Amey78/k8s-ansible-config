@@ -1,0 +1,17 @@
+---
+- name: Create generated configuration directory
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/../generated"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  run_once: true
+
+- name: Generate AlertManager configuration
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ playbook_dir }}/../generated/alertmanager.yml"
+    mode: "0600"
+  delegate_to: localhost
+  run_once: true
+  no_log: true

@@ -1,0 +1,11 @@
+groups:
+  - name: kubernetes-alerts
+    rules:
+      - alert: PodRestartHigh
+        expr: increase(kube_pod_container_status_restarts_total[5m]) > 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Kubernetes pod restarting frequently
+          description: A Kubernetes pod has restarted more than 3 times in the last 5 minutes.

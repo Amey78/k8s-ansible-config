@@ -1,0 +1,11 @@
+---
+- name: Configure Capstone 5 worker nodes
+  hosts: role_worker
+  become: true
+  gather_facts: true
+
+  roles:
+    - node-setup
+    - node-exporter
+    - prometheus-config
+    - alertmanager-config
