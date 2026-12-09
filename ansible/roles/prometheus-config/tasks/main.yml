@@ -4,6 +4,7 @@
     path: "{{ playbook_dir }}/../generated"
     state: directory
     mode: "0755"
+  become: false
   delegate_to: localhost
   run_once: true
 
@@ -12,6 +13,7 @@
     src: prometheus.yml.j2
     dest: "{{ playbook_dir }}/../generated/prometheus.yml"
     mode: "0644"
+  become: false
   delegate_to: localhost
   run_once: true
 
@@ -20,5 +22,6 @@
     src: alert-rules.yml.j2
     dest: "{{ playbook_dir }}/../generated/alert-rules.yml"
     mode: "0644"
+  become: false
   delegate_to: localhost
   run_once: true

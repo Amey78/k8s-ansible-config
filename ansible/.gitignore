@@ -1,2 +1,5 @@
 generated/
 *.retry
+.env
+vault-pass.txt
+*.pem

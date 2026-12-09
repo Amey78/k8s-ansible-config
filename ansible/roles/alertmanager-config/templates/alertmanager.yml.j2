@@ -12,6 +12,6 @@ route:
 receivers:
   - name: slack-notifications
     slack_configs:
-      - api_url: "{{ slack_webhook_url }}"
+      - api_url: "{{ slack_webhook_url | default(lookup('env', 'SLACK_WEBHOOK_URL'), true) }}"
         channel: "#capstone-alerts"
         send_resolved: true

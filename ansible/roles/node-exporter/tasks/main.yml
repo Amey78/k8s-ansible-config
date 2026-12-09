@@ -1,13 +1,64 @@
 ---
-- name: Install Node Exporter
-  ansible.builtin.apt:
-    name: prometheus-node-exporter
-    state: present
-    update_cache: true
-    cache_valid_time: 3600
+- name: Create Node Exporter system user
+  ansible.builtin.user:
+    name: node-exporter
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+
+- name: Create Node Exporter configuration directory
+  ansible.builtin.file:
+    path: /etc/node-exporter
+    state: directory
+    owner: node-exporter
+    group: node-exporter
+    mode: "0755"
+
+- name: Map worker CPU architecture
+  ansible.builtin.set_fact:
+    node_exporter_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"
+
+- name: Download and unpack Node Exporter
+  ansible.builtin.unarchive:
+    src: "https://github.com/prometheus/node_exporter/releases/download/v1.8.2/node_exporter-1.8.2.linux-{{ node_exporter_arch }}.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: "/tmp/node_exporter-1.8.2.linux-{{ node_exporter_arch }}/node_exporter"
+
+- name: Install Node Exporter binary
+  ansible.builtin.copy:
+    src: "/tmp/node_exporter-1.8.2.linux-{{ node_exporter_arch }}/node_exporter"
+    dest: /usr/local/bin/node_exporter
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Node Exporter systemd service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/node-exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Prometheus Node Exporter
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      User=node-exporter
+      Group=node-exporter
+      Type=simple
+      ExecStart=/usr/local/bin/node_exporter
+      Restart=on-failure
+
+      [Install]
+      WantedBy=multi-user.target
 
 - name: Start and enable Node Exporter
-  ansible.builtin.service:
-    name: prometheus-node-exporter
+  ansible.builtin.systemd:
+    name: node-exporter
+    daemon_reload: true
     state: started
     enabled: true

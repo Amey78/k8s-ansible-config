@@ -1,8 +1,16 @@
 ---
-- name: Install containerd
+- name: Install containerd package
   ansible.builtin.package:
     name: containerd
     state: present
+
+- name: Create containerd configuration directory
+  ansible.builtin.file:
+    path: /etc/containerd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
 
 - name: Start and enable containerd
   ansible.builtin.service:
@@ -11,7 +19,7 @@
     enabled: true
 
 - name: Apply basic OS network hardening
-  ansible.builtin.sysctl:
+  ansible.posix.sysctl:
     name: "{{ item }}"
     value: "0"
     state: present

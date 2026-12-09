@@ -3,6 +3,8 @@
   hosts: role_worker
   become: true
   gather_facts: true
+  vars:
+    slack_webhook_url: "{{ lookup('env', 'SLACK_WEBHOOK_URL') }}"
 
   roles:
     - node-setup
