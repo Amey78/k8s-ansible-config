@@ -1,4 +1,14 @@
 ---
+- name: Require Slack webhook for AlertManager configuration
+  ansible.builtin.assert:
+    that:
+      - slack_webhook_url is defined
+      - slack_webhook_url | length > 0
+    fail_msg: Set SLACK_WEBHOOK_URL in the Ansible controller environment before running this play.
+  become: false
+  delegate_to: localhost
+  run_once: true
+
 - name: Create generated configuration directory
   ansible.builtin.file:
     path: "{{ playbook_dir }}/../generated"
