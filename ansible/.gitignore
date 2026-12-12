@@ -2,4 +2,6 @@ generated/
 *.retry
 .env
 vault-pass.txt
+vault-password*
+.vault_password
 *.pem

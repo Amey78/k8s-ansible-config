@@ -23,7 +23,7 @@ AWS discovery requires AWS credentials and network access. No AWS inventory quer
 
 ## Slack handling and Vault status
 
-The play reads `SLACK_WEBHOOK_URL` from the controller environment. No webhook or vault password is committed. This project does not currently have an encrypted Vault file or `vault_password_file` configured; use Ansible Vault only after the owner has created and securely stored the actual credential. The AlertManager template task suppresses secret-bearing output, and its generated file has mode `0600`.
+The play reads `SLACK_WEBHOOK_URL` from the controller environment. No webhook or vault password is committed. This project does not currently have an encrypted Vault file or `vault_password_file` configured; use Ansible Vault only after the owner has created and securely stored the actual credential. Common vault-password filenames are ignored by `.gitignore`. The AlertManager template task suppresses secret-bearing output, and its generated file has mode `0600`.
 
 In Ubuntu WSL, set the value without echoing it to the terminal:
 
