@@ -2,12 +2,26 @@
 
 This repository configures the EKS worker nodes and prepares Prometheus and AlertManager configuration. The Terraform worker group uses Amazon Linux 2023 x86_64 and tags instances with Project=Capstone5 and Role=worker.
 
-## Clone
+## Clone and install
+
+Run these commands in Ubuntu WSL:
 
 ```bash
 git clone https://github.com/Amey78/k8s-ansible-config.git
 cd k8s-ansible-config/ansible
+
+sudo apt update
+sudo apt install -y pipx python3-venv
+pipx ensurepath
+export PATH="$HOME/.local/bin:$PATH"
+pipx install --include-deps ansible-core
+pipx inject ansible-core boto3 botocore
+
+export ANSIBLE_CONFIG="$PWD/ansible.cfg"
+ansible-galaxy collection install -r requirements.yml
 ```
+
+If the repository already exists, open its ansible directory instead of cloning it again.
 
 ## Required roles
 
@@ -19,29 +33,6 @@ cd k8s-ansible-config/ansible
 | alertmanager-config | Ansible controller | Render Slack receiver configuration into an ignored mode-0600 file. |
 
 The playbook uses the amazon.aws.aws_ec2 dynamic inventory plugin. It selects running instances in ap-south-1 with both required tags and connects using private IP addresses.
-
-## Install in Ubuntu WSL
-
-Install Ansible and its Python AWS dependencies:
-
-```bash
-sudo apt update
-sudo apt install -y pipx python3-venv
-pipx ensurepath
-pipx install --include-deps ansible-core
-pipx inject ansible-core boto3 botocore
-```
-
-Open a new WSL terminal, then install the required collections:
-
-```bash
-cd k8s-ansible-config/ansible
-export PATH="$HOME/.local/bin:$PATH"
-export ANSIBLE_CONFIG="$PWD/ansible.cfg"
-ansible-galaxy collection install -r requirements.yml
-```
-
-If you cloned the repository into a different location, use that clone's ansible directory.
 
 ## Safe syntax validation
 
