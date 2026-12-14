@@ -1,31 +1,62 @@
 # Capstone 5 - Ansible Worker Configuration
 
-This repository configures EKS worker nodes and renders Prometheus and AlertManager configuration on the Ansible controller. The intended worker image is Amazon Linux 2023 x86_64, matching the packaged Terraform node group.
+This repository configures the EKS worker nodes and prepares Prometheus and AlertManager configuration. The Terraform worker group uses Amazon Linux 2023 x86_64 and tags instances with `Project=Capstone5` and `Role=worker`.
 
-## Role flow
+## Required roles
 
-| Role | Runs on | Responsibility |
+| Role | Execution location | Purpose |
 |---|---|---|
-| `node-setup` | `role_worker` | Ensure containerd is installed/running; disable selected unsafe IPv4 source-route/redirect sysctls. |
-| `node-exporter` | `role_worker` | Install pinned Node Exporter binary as a non-login system user and enable its systemd unit on port 9100. |
-| `prometheus-config` | Ansible controller (`localhost`) | Render scrape targets from inventory and the pod-restart alert rule into ignored `ansible/generated/`. |
-| `alertmanager-config` | Ansible controller (`localhost`) | Require the Slack webhook and render a mode-0600 AlertManager file into ignored `ansible/generated/`. |
+| `node-setup` | Tagged EC2 workers | Ensure containerd is installed/running and apply basic IPv4 network hardening. |
+| `node-exporter` | Tagged EC2 workers | Install Node Exporter as a non-login system user and enable its systemd service on port 9100. |
+| `prometheus-config` | Ansible controller | Render Prometheus scrape targets and pod-restart alert rules into ignored `ansible/generated/`. |
+| `alertmanager-config` | Ansible controller | Render Slack receiver configuration into an ignored mode-0600 file. |
 
-The playbook has `become: true` for remote worker administration. Delegated localhost file tasks explicitly use `become: false`, so generated files belong to the invoking local user rather than root.
+The playbook uses the `amazon.aws.aws_ec2` dynamic inventory plugin. It selects running instances in `ap-south-1` with both required tags and connects using private IP addresses.
 
-See [Ansible architecture and role details](docs/ansible-architecture.md) for the execution flow and configuration boundaries.
+## Install in Ubuntu WSL
 
-## Dynamic Inventory
+Install Ansible and its Python AWS dependencies:
 
-`ansible/inventory/aws_ec2.yml` uses the `amazon.aws.aws_ec2` plugin, region `ap-south-1`, and filters for running EC2 instances with `Project=Capstone5` and `Role=worker`. It creates the `role_worker` group and connects to private IP addresses. The platform Terraform node group sets the matching tags on EC2 launch-template resources.
+```bash
+sudo apt update
+sudo apt install -y pipx python3-venv
+pipx ensurepath
+pipx install --include-deps ansible-core
+pipx inject ansible-core boto3 botocore
+```
 
-AWS discovery requires AWS credentials and network access. No AWS inventory query or playbook execution is included in local validation.
+Open a new WSL terminal, then install the required collections:
 
-## Slack handling and Vault status
+```bash
+cd /mnt/c/Users/ameyp/OneDrive/Desktop/Capstone5/k8s-ansible-config/ansible
+export PATH="$HOME/.local/bin:$PATH"
+export ANSIBLE_CONFIG="$PWD/ansible.cfg"
+ansible-galaxy collection install -r requirements.yml
+```
 
-The play reads `SLACK_WEBHOOK_URL` from the controller environment. No webhook or vault password is committed. This project does not currently have an encrypted Vault file or `vault_password_file` configured; use Ansible Vault only after the owner has created and securely stored the actual credential. Common vault-password filenames are ignored by `.gitignore`. The AlertManager template task suppresses secret-bearing output, and its generated file has mode `0600`.
+If the repository is cloned elsewhere, change the `cd` path to the actual clone location.
 
-In Ubuntu WSL, set the value without echoing it to the terminal:
+## Safe syntax validation
+
+Use a temporary empty inventory so validation does not query AWS:
+
+```bash
+printf '[role_worker]\n' > /tmp/capstone-test-inventory.ini
+ansible-playbook --syntax-check -i /tmp/capstone-test-inventory.ini playbooks/site.yml
+ansible-playbook --list-tasks -i /tmp/capstone-test-inventory.ini playbooks/site.yml
+```
+
+These commands validate YAML and task expansion only. They do not connect to EC2 or prove that a worker has been configured.
+
+## Running against AWS
+
+AWS inventory discovery requires valid AWS credentials, network access and SSH access to the private worker IPs. Before any real run, the AWS account owner must approve the deployment and costs. Verify the selected inventory first:
+
+```bash
+ansible-inventory -i inventory/aws_ec2.yml --graph
+```
+
+The playbook also requires a Slack incoming webhook for the AlertManager template. Supply it through the controller environment; never commit it:
 
 ```bash
 read -rsp "Slack webhook: " SLACK_WEBHOOK_URL
@@ -33,20 +64,15 @@ export SLACK_WEBHOOK_URL
 echo
 ```
 
-## Install and validate (Ubuntu WSL)
+Run the playbook only after verifying that the dynamic inventory contains the intended Capstone 5 workers:
 
 ```bash
-cd /mnt/c/Users/ameyp/OneDrive/Desktop/Capstone5/k8s-ansible-config/ansible
-export PATH="$HOME/.local/bin:$PATH"
-export ANSIBLE_CONFIG="$PWD/ansible.cfg"
-ansible-galaxy collection install -r requirements.yml
-printf '[role_worker]\n' > /tmp/capstone-test-inventory.ini
-ansible-playbook --syntax-check -i /tmp/capstone-test-inventory.ini playbooks/site.yml
-ansible-playbook --list-tasks -i /tmp/capstone-test-inventory.ini playbooks/site.yml
+ansible-playbook playbooks/site.yml
+unset SLACK_WEBHOOK_URL
 ```
 
-The static inventory exercises syntax and task expansion only; it does not prove that tasks succeed on an EC2 host. `generated/`, retry files, private keys, `.env`, and vault-password files are excluded by `.gitignore`.
+Generated configuration is written to ignored `ansible/generated/`. Prometheus output is a configuration artifact and is not automatically mounted into the GitOps Helm release. The GitOps repository's [monitoring runbook](https://github.com/Amey78/k8s-gitops-config/blob/main/docs/monitoring-guide.md) describes the current monitoring configuration.
 
-## Limitations
+## Secrets and generated files
 
-Generated Ansible files are not automatically installed into the kube-prometheus-stack release. They are configuration artifacts to review and integrate during the monitoring deployment. Use the GitOps repository's [monitoring guide](https://github.com/Amey78/k8s-gitops-config/blob/main/docs/monitoring-guide.md) to understand the current Helm-based monitoring configuration.
+No AWS credentials, Slack webhook, private key or Vault password belongs in Git. The AlertManager generated file is mode `0600` and template output is suppressed with `no_log`. This repository does not currently configure an Ansible Vault password file; use Vault only after setting up secure credential storage.
